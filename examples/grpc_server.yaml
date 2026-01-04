@@ -1,0 +1,58 @@
+# gRPC server configuration example
+# gRPC over TLS with HTTP inner protocol (default service name "GunService")
+- address: "0.0.0.0:443"
+  transport: tcp
+  protocol:
+    type: tls
+    default_target:
+      cert: cert.pem
+      key: key.pem
+      alpn_protocols: ["h2"]  # h2 is required for gRPC
+      protocol:
+        type: grpc
+        target:
+          protocol:
+            type: http
+
+# gRPC over TLS with SOCKS inner protocol and custom service name
+- address: "0.0.0.0:8443"
+  transport: tcp
+  protocol:
+    type: tls
+    default_target:
+      cert: cert.pem
+      key: key.pem
+      alpn_protocols: ["h2"]  # h2 is required for gRPC
+      protocol:
+        type: grpc
+        target:
+          service_name: "MyService"  # Custom service name"
+          protocol:
+            type: socks
+
+# gRPC over TLS with VLESS inner protocol (default service name "GunService")
+- address: "0.0.0.0:443"
+  transport: tcp
+  protocol:
+    type: tls
+    default_target:
+      cert: cert.pem
+      key: key.pem
+      alpn_protocols: ["h2"]  # h2 is required for gRPC
+      protocol:
+        type: grpc
+        target:
+          protocol:
+            type: vless
+            user_id: "b85798ef-e9dc-46a4-9a87-8da4499d36d0"
+            udp_enabled: true
+
+# gRPC without TLS (for testing only, not recommended for production)
+- address: "127.0.0.1:8080"
+  transport: tcp
+  protocol:
+    type: grpc
+    target:
+      protocol:
+        type: http
+

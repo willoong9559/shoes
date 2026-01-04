@@ -492,6 +492,24 @@ pub struct WebsocketServerConfig {
     pub override_rules: NoneOrSome<ConfigSelection<RuleConfig>>,
 }
 
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct GrpcServerConfig {
+    pub protocol: ServerProxyConfig,
+
+    /// gRPC service name (default: "GunService")
+    /// The service name is used to validate the HTTP/2 request path.
+    /// The path must be "/{service_name}/Tun" (e.g., "/GunService/Tun" for default, "/MyService/Tun" for "MyService").
+    #[serde(default = "default_grpc_service_name")]
+    pub service_name: String,
+
+    #[serde(alias = "override_rule", default)]
+    pub override_rules: NoneOrSome<ConfigSelection<RuleConfig>>,
+}
+
+fn default_grpc_service_name() -> String {
+    "GunService".to_string()
+}
+
 #[derive(Default, Debug, Clone, Deserialize, Serialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum WebsocketPingType {
@@ -565,6 +583,11 @@ pub enum ServerProxyConfig {
         #[serde(alias = "target")]
         targets: Box<OneOrSome<WebsocketServerConfig>>,
     },
+    #[serde(alias = "grpc")]
+    Grpc {
+        #[serde(alias = "target")]
+        targets: Box<OneOrSome<GrpcServerConfig>>,
+    },
     #[serde(alias = "forward")]
     PortForward {
         #[serde(alias = "target")]
@@ -626,6 +649,7 @@ impl std::fmt::Display for ServerProxyConfig {
             }
             Self::Vmess { .. } => write!(f, "Vmess"),
             Self::Websocket { .. } => write!(f, "Websocket"),
+            Self::Grpc { .. } => write!(f, "gRPC"),
             Self::PortForward { .. } => write!(f, "Portforward"),
             Self::Hysteria2 { .. } => write!(f, "Hysteria2"),
             Self::TuicV5 { .. } => write!(f, "TuicV5"),

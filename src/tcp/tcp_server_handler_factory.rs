@@ -5,9 +5,11 @@ use std::sync::Arc;
 use rustc_hash::FxHashMap;
 
 use crate::config::{
-    ConfigSelection, RealityServerConfig, RuleConfig, ServerProxyConfig, ShadowTlsServerConfig,
-    ShadowTlsServerHandshakeConfig, ShadowsocksConfig, TlsServerConfig, WebsocketServerConfig,
+    ConfigSelection, GrpcServerConfig, RealityServerConfig, RuleConfig, ServerProxyConfig,
+    ShadowTlsServerConfig, ShadowTlsServerHandshakeConfig, ShadowsocksConfig, TlsServerConfig,
+    WebsocketServerConfig,
 };
+use crate::grpc::{GrpcServerTarget, GrpcTcpServerHandler};
 use crate::http_handler::HttpTcpServerHandler;
 use crate::option_util::NoneOrOne;
 use crate::port_forward_handler::PortForwardServerHandler;
@@ -113,6 +115,14 @@ pub fn create_tcp_server_handler(
                 .map(|config| create_websocket_server_target(config, rules_stack))
                 .collect::<Vec<_>>();
             Box::new(WebsocketTcpServerHandler::new(server_targets))
+        }
+        ServerProxyConfig::Grpc { targets } => {
+            let server_targets: Vec<GrpcServerTarget> = targets
+                .into_vec()
+                .into_iter()
+                .map(|config| create_grpc_server_target(config, rules_stack))
+                .collect::<Vec<_>>();
+            Box::new(GrpcTcpServerHandler::new(server_targets))
         }
         ServerProxyConfig::PortForward { targets } => {
             let targets = targets.into_vec();
@@ -416,6 +426,46 @@ fn create_websocket_server_target(
         matching_headers,
         ping_type,
         handler,
+        override_proxy_provider,
+    }
+}
+
+fn create_grpc_server_target(
+    grpc_server_config: GrpcServerConfig,
+    rules_stack: &mut Vec<Vec<RuleConfig>>,
+) -> GrpcServerTarget {
+    let GrpcServerConfig {
+        protocol,
+        service_name,
+        override_rules,
+    } = grpc_server_config;
+
+    let pushed_rules = !override_rules.is_empty();
+    if pushed_rules {
+        rules_stack.push(
+            override_rules
+                .clone()
+                .map(ConfigSelection::unwrap_config)
+                .into_vec(),
+        );
+    }
+
+    let handler = create_tcp_server_handler(protocol, rules_stack);
+
+    let override_proxy_provider = if override_rules.is_empty() {
+        NoneOrOne::None
+    } else {
+        let rules = rules_stack.last().unwrap().clone();
+        NoneOrOne::One(Arc::new(create_tcp_client_proxy_selector(rules)))
+    };
+
+    if pushed_rules {
+        rules_stack.pop().unwrap();
+    }
+
+    GrpcServerTarget {
+        service_name,
+        handler: handler.into(),
         override_proxy_provider,
     }
 }

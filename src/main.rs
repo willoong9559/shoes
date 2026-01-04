@@ -9,6 +9,7 @@ mod copy_bidirectional_message;
 mod copy_multidirectional_message;
 mod copy_session_messages;
 mod crypto;
+mod grpc;
 mod http_handler;
 mod hysteria2_server;
 mod option_util;
